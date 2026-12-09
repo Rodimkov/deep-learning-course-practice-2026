@@ -49,8 +49,18 @@ print(f"  PyTorch: {torch.__version__}")
 # --- данные ---
 # CIFAR-10: 50k картинок 32x32 на обучении, 10k на тесте.
 # На трейне делаем random crop с паддингом и горизонтальный флип.
-CIFAR10_MEAN = (0.4914, 0.4822, 0.4465)
-CIFAR10_STD = (0.2470, 0.2435, 0.2616)
+train_dataset = datasets.CIFAR10(
+    root=DATA_DIR,
+    train=True,
+    download=True,
+)
+
+CIFAR10_MEAN = tuple(
+    (train_dataset.data.mean(axis=(0, 1, 2), dtype=np.float64) / 255.0).tolist()
+)
+CIFAR10_STD = tuple(
+    (train_dataset.data.std(axis=(0, 1, 2), dtype=np.float64) / 255.0).tolist()
+)
 
 train_transform = transforms.Compose([
     transforms.RandomCrop(32, padding=4),
@@ -64,21 +74,44 @@ eval_transform = transforms.Compose([
     transforms.Normalize(CIFAR10_MEAN, CIFAR10_STD),
 ])
 
-train_dataset = datasets.CIFAR10(root=DATA_DIR, train=True, download=True, transform=train_transform)
-train_eval_dataset = datasets.CIFAR10(root=DATA_DIR, train=True, download=False, transform=eval_transform)
-test_dataset = datasets.CIFAR10(root=DATA_DIR, train=False, download=True, transform=eval_transform)
+train_dataset.transform = train_transform
+
+train_eval_dataset = datasets.CIFAR10(
+    root=DATA_DIR,
+    train=True,
+    download=False,
+    transform=eval_transform,
+)
+
+test_dataset = datasets.CIFAR10(
+    root=DATA_DIR,
+    train=False,
+    download=True,
+    transform=eval_transform,
+)
 
 train_loader = DataLoader(
-    train_dataset, batch_size=BATCH_SIZE, shuffle=True,
-    num_workers=NUM_WORKERS, pin_memory=device.type == "cuda",
+    train_dataset,
+    batch_size=BATCH_SIZE,
+    shuffle=True,
+    num_workers=NUM_WORKERS,
+    pin_memory=device.type == "cuda",
 )
+
 train_eval_loader = DataLoader(
-    train_eval_dataset, batch_size=BATCH_SIZE, shuffle=False,
-    num_workers=NUM_WORKERS, pin_memory=device.type == "cuda",
+    train_eval_dataset,
+    batch_size=BATCH_SIZE,
+    shuffle=False,
+    num_workers=NUM_WORKERS,
+    pin_memory=device.type == "cuda",
 )
+
 test_loader = DataLoader(
-    test_dataset, batch_size=BATCH_SIZE, shuffle=False,
-    num_workers=NUM_WORKERS, pin_memory=device.type == "cuda",
+    test_dataset,
+    batch_size=BATCH_SIZE,
+    shuffle=False,
+    num_workers=NUM_WORKERS,
+    pin_memory=device.type == "cuda",
 )
 
 CLASS_NAMES = [
@@ -127,8 +160,8 @@ print("После предобработки:")
 print(f"  обучающие изображения: {tuple(first_images.shape)}, тип: {first_images.dtype}")
 print(f"  диапазон нормализованной пачки: [{first_images.min():.3f}, {first_images.max():.3f}]")
 print(f"  метки обучающей выборки: {tuple(first_labels.shape)}, классы: {sorted(set(train_dataset.targets))}")
-print(f"  средние значения каналов: {CIFAR10_MEAN}")
-print(f"  стандартные отклонения каналов: {CIFAR10_STD}")
+print(f"  средние значения каналов: {tuple(round(value, 4) for value in CIFAR10_MEAN)}")
+print(f"  стандартные отклонения каналов: {tuple(round(value, 4) for value in CIFAR10_STD)}")
 
 # --- сеть ---
 # три свёрточных блока по два conv+bn+relu подряд, maxpool между блоками,
